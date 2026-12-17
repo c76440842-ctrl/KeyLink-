@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src wss://0.peerjs.com https://0.peerjs.com ws://127.0.0.1:8765; base-uri 'none'; form-action 'none'">
+<title>KeyLink</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h2>KeyLink</h2>
+  <p id="status" role="status">Pick what this device is.</p>
+
+  <div class="card" id="pick">
+    <button id="beHost">This is the PC (receive typing)</button>
+    <button id="beKb">This is the keyboard</button>
+  </div>
+
+  <div class="card" id="host" hidden>
+    <div>Your code:</div>
+    <div id="code">...</div>
+    <button id="newCode">New code</button>
+    <div id="request" class="card" hidden>
+      <p><b id="reqName"></b> wants to type on this device.<br>Check number: <b id="reqNum"></b></p>
+      <button id="accept">Accept</button>
+      <button id="ignore">Ignore</button>
+    </div>
+    <p><textarea id="pad" placeholder="Typed text shows here"></textarea></p>
+    <button id="copy">Copy text</button>
+    <details>
+      <summary>Type into any app (needs helper.py)</summary>
+      <p>Run the helper, then paste its token here.</p>
+      <input id="token" type="password" placeholder="Helper token" autocomplete="off">
+      <button id="helperBtn">Connect helper</button>
+    </details>
+  </div>
+
+  <div class="card" id="join" hidden>
+    <input id="joinCode" placeholder="Code from the PC" maxlength="9" autocomplete="off" autocapitalize="characters">
+    <button id="connect">Send request</button>
+  </div>
+
+  <div class="card" id="keyboard" hidden>
+    <div id="keys"></div>
+    <small>A real keyboard plugged into this device works too.</small>
+  </div>
+
+  <button id="disconnect" hidden>Disconnect</button>
+</main>
+
+<script src="peerjs.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
