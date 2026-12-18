@@ -28,6 +28,16 @@ async function safetyNumber(c) {
 
 const randomCode = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ABC[b % 32]).join("");
 
+function validMouse(m) {
+  const n = (v, lim) => Number.isInteger(v) && Math.abs(v) <= lim;
+  if (!m || m.t !== "mouse") return false;
+  if (m.a === "move") return n(m.dx, 300) && n(m.dy, 300);
+  if (m.a === "scroll") return n(m.dy, 20);
+  if (m.a === "click") return ["left","right","middle"].includes(m.b) && (m.n === 1 || m.n === 2);
+  if (m.a === "down" || m.a === "up") return ["left","right","middle"].includes(m.b);
+  return false;
+}
+
 function validKey(m) {
   return m && m.t === "key" && typeof m.key === "string" &&
     ([...m.key].length === 1 || SPECIAL.includes(m.key)) &&
@@ -68,6 +78,9 @@ function onRequest(c) {
       if (pending !== c) return;
       $("reqNum").textContent = num;
       $("request").hidden = false;
+    } else if (conn === c && validMouse(m)) {
+      resetIdle();
+      if (helper && helper.readyState === 1) helper.send(JSON.stringify(m));
     } else if (conn === c && validKey(m)) {
       resetIdle(); typeKey(m);
     } // anything before Accept is thrown away
@@ -157,6 +170,8 @@ function connect() {
 }
 
 function endSession(msg) {
+  if (conn && conn.open) try { conn.send({t:"mouse", a:"up", b:"left"}); } catch (e) {}
+  showPane(false); $("mDrag").classList.remove("on");
   held.clear(); paintMods(); $("numBox").hidden = true;
   clearTimeout(idle);
   const c = conn; conn = null;
@@ -231,6 +246,34 @@ document.addEventListener("keydown", e => {
   send(key, mods);
 });
 
+function sendM(o) { if (conn && conn.open) conn.send(Object.assign({t:"mouse"}, o)); }
+const showPane = m => { $("kbPane").hidden = m; $("mousePane").hidden = !m; $("tabKb").classList.toggle("on", !m); $("tabMouse").classList.toggle("on", m); };
+$("tabKb").onclick = () => showPane(false);
+$("tabMouse").onclick = () => showPane(true);
+(function () {
+  const pad = $("touchpad"); let last, moved, t0, ax = 0, ay = 0, dragging = false, queued = false, qx = 0, qy = 0;
+  const flush = () => { queued = false; const x = Math.round(qx), y = Math.round(qy); qx -= x; qy -= y; if (x || y) sendM({a:"move", dx:x, dy:y}); };
+  pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); last = [e.clientX, e.clientY]; moved = 0; t0 = Date.now(); };
+  pad.onpointermove = e => {
+    if (!last) return;
+    const k = +$("speed").value, dx = e.clientX - last[0], dy = e.clientY - last[1];
+    last = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy);
+    const f = k * (1 + Math.min(Math.hypot(dx, dy) / 25, 2));
+    qx += Math.max(-300, Math.min(300, dx * f)); qy += Math.max(-300, Math.min(300, dy * f));
+    if (!queued) { queued = true; requestAnimationFrame(flush); }
+  };
+  pad.onpointerup = () => { last = null; if (moved < 8 && Date.now() - t0 < 300) sendM({a:"click", b:"left", n:1}); };
+  pad.ondblclick = e => e.preventDefault();
+  const strip = $("scrollStrip"); let sy = null, acc = 0;
+  strip.onpointerdown = e => { strip.setPointerCapture(e.pointerId); sy = e.clientY; acc = 0; };
+  strip.onpointermove = e => { if (sy === null) return; acc += (sy - e.clientY) / 12; sy = e.clientY; const v = Math.trunc(acc); if (v) { acc -= v; sendM({a:"scroll", dy:Math.max(-20, Math.min(20, v))}); } };
+  strip.onpointerup = () => { sy = null; };
+  $("mL").onclick = () => sendM({a:"click", b:"left", n:1});
+  $("mM").onclick = () => sendM({a:"click", b:"middle", n:1});
+  $("mR").onclick = () => sendM({a:"click", b:"right", n:1});
+  $("mDrag").onclick = () => { dragging = !dragging; sendM({a:dragging ? "down" : "up", b:"left"}); $("mDrag").classList.toggle("on", dragging); };
+  pad.addEventListener("dblclick", () => sendM({a:"click", b:"left", n:2}));
+})();
 $("fnBtn").onclick = () => { const r = document.querySelector(".row.fn"); r.hidden = !r.hidden; };
 $("beHost").onclick = startHost;
 $("beKb").onclick = startJoin;

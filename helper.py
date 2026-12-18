@@ -4,6 +4,7 @@ Run:      python helper.py https://YOURNAME.github.io
 """
 import asyncio, json, secrets, sys, time
 from pynput.keyboard import Controller, Key
+from pynput.mouse import Controller as Mouse, Button
 from websockets.asyncio.server import serve
 
 ALLOW_WIN = "--allow-win" in sys.argv  # Win/Cmd key is off unless you ask
@@ -14,6 +15,21 @@ if len(sys.argv) != 2:
 ORIGIN = sys.argv[1].rstrip("/")
 TOKEN = secrets.token_urlsafe(16)
 kb = Controller()
+mouse = Mouse()
+BTN = {"left": Button.left, "right": Button.right, "middle": Button.middle}
+
+def do_mouse(m):
+    a = m["a"]
+    if a == "move":
+        mouse.move(max(-300, min(300, int(m["dx"]))), max(-300, min(300, int(m["dy"]))))
+    elif a == "scroll":
+        mouse.scroll(0, max(-20, min(20, int(m["dy"]))))
+    elif a == "click":
+        mouse.click(BTN[m["b"]], 2 if m.get("n") == 2 else 1)
+    elif a == "down":
+        mouse.press(BTN[m["b"]])
+    elif a == "up":
+        mouse.release(BTN[m["b"]])
 NAMES = {"Enter": "enter", "Backspace": "backspace", "Tab": "tab", "Escape": "esc",
          "Delete": "delete", "Home": "home", "End": "end", "PageUp": "page_up",
          "PageDown": "page_down", "ArrowUp": "up", "ArrowDown": "down",
@@ -55,15 +71,21 @@ async def handle(ws):
             return  # one connection at a time
         busy = owner = True
         await ws.send("ok")
-        second, count = 0, 0
+        second, count, mc = 0, 0, 0
         async for raw in ws:
             now = int(time.monotonic())
             if now != second:
-                second, count = now, 0
+                second, count, mc = now, 0, 0
+            m = json.loads(raw)
+            if m.get("t") == "mouse":
+                mc += 1
+                if mc > 200:
+                    break
+                do_mouse(m)
+                continue
             count += 1
             if count > 30:  # faster than any human typist
                 break
-            m = json.loads(raw)
             press(str(m["key"]), list(m["mods"]))
     except Exception as e:
         print("Connection closed:", type(e).__name__)

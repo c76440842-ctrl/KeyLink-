@@ -31,4 +31,10 @@ body::after { inset:-30%; background:radial-gradient(circle at 30% 35%,#ffffff2b
 @media (max-width:600px) and (orientation:portrait) { .hint { display:block; } .row { gap:3px; } }
   #keyboard { padding:10px 6px; }
 #num, #reqNum { font-family:ui-monospace,monospace; font-size:1.6rem; letter-spacing:3px; }
-  [hidden] { display:none !important; }
+  #tabs { display:flex; gap:6px; margin-bottom:8px; } #tabs button { flex:1; margin:0; }
+#mousePane { display:grid; grid-template-columns:1fr 56px; gap:8px; }
+#touchpad, #scrollStrip { border:1px solid #ffffff59; border-radius:14px; background:#0d0d0d; display:flex; align-items:center; justify-content:center; color:#888; touch-action:none; user-select:none; }
+#touchpad { height:min(50vh,320px); } #scrollStrip { height:min(50vh,320px); writing-mode:vertical-rl; }
+#mbtns, #mousePane label { grid-column:1 / -1; } #mbtns { display:flex; } #mbtns button { flex:1; margin:2px; }
+#mousePane input { width:60%; vertical-align:middle; }
+[hidden] { display:none !important; }

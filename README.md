@@ -14,6 +14,8 @@ Settings > Pages > Deploy from a branch > `main` / root > Save.
     pip install websockets pynput
     python helper.py https://c76440842-ctrl.github.io
 
+Mouse mode (touchpad, clicks, scroll) also needs the helper.
+
 Paste the printed token into the PC page. The Win/Cmd key is blocked unless you add `--allow-win`.
 
 ## Safety
