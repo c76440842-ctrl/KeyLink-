@@ -26,6 +26,19 @@ async function safetyNumber(c) {
   return n.slice(0,4) + " " + n.slice(4);
 }
 
+// No STUN/TURN servers: devices can only reach each other on the same local network
+const LAN = { config: { iceServers: [] } };
+async function onSameWifi(c) {
+  const stats = await c.peerConnection.getStats();
+  const by = {}; stats.forEach(r => by[r.id] = r);
+  for (const r of Object.values(by)) {
+    if (r.type === "candidate-pair" && (r.nominated || r.selected) && r.state === "succeeded") {
+      return by[r.localCandidateId]?.candidateType === "host" && by[r.remoteCandidateId]?.candidateType === "host";
+    }
+  }
+  return false;
+}
+
 const randomCode = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ABC[b % 32]).join("");
 
 function validMouse(m) {
@@ -57,7 +70,7 @@ function newPeer() {
   ignored = 0; pending = null; $("request").hidden = true;
   const code = randomCode(8);
   $("code").textContent = "...";
-  peer = new Peer(PREFIX + code);
+  peer = new Peer(PREFIX + code, LAN);
   peer.on("open", () => {
     $("code").textContent = code.slice(0,4) + "-" + code.slice(4);
     say("Waiting for a keyboard.");
@@ -74,6 +87,7 @@ function onRequest(c) {
   c.on("data", async m => {
     if (pending === c && m && m.t === "hello") {
       $("reqName").textContent = String(m.name).slice(0,30);
+      if (!(await onSameWifi(c))) { c.send({t:"notlan"}); setTimeout(() => c.close(), 500); pending = null; return; }
       const num = await safetyNumber(c);
       if (pending !== c) return;
       $("reqNum").textContent = num;
@@ -146,7 +160,7 @@ function connect() {
   endSession();
   if (peer) peer.destroy();
   say("Connecting...");
-  peer = new Peer();
+  peer = new Peer(undefined, LAN);
   peer.on("error", e => say(e.type === "peer-unavailable" ? "No PC with that code." : "Error: " + e.type));
   peer.on("open", () => {
     const c = peer.connect(PREFIX + code, {reliable:true, serialization:"json"});
@@ -163,6 +177,7 @@ function connect() {
         $("join").hidden = true; $("keyboard").hidden = false; $("disconnect").hidden = false;
         say("Connected. You are now the keyboard.");
       } else if (m.t === "denied") say("The PC ignored the request.");
+      else if (m.t === "notlan") say("Not on the same Wi-Fi as the PC. Join the same network and try again.");
       else if (m.t === "busy") say("That PC already has a device connected.");
     });
     c.on("close", () => { if (conn === c) endSession("Disconnected."); });
