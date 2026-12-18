@@ -23,7 +23,7 @@
     <div id="code">...</div>
     <button id="newCode">New code</button>
     <div id="request" class="card" hidden>
-      <p><b id="reqName"></b> wants to type on this device.<br>Check number: <b id="reqNum"></b></p>
+      <p><b id="reqName"></b> wants to type on this device.<br>Only accept if the other device shows:<br><b id="reqNum"></b></p>
       <button id="accept">Accept</button>
       <button id="ignore">Ignore</button>
     </div>
@@ -40,9 +40,12 @@
   <div class="card" id="join" hidden>
     <input id="joinCode" placeholder="Code from the PC" maxlength="9" autocomplete="off" autocapitalize="characters">
     <button id="connect">Send request</button>
+    <p id="numBox" hidden>Check number<br><b id="num"></b></p>
   </div>
 
   <div class="card" id="keyboard" hidden>
+    <p class="hint">Turn your phone sideways for bigger keys.</p>
+    <button id="fnBtn">Fn keys</button>
     <div id="keys"></div>
     <small>A real keyboard plugged into this device works too.</small>
   </div>

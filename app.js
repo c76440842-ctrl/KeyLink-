@@ -15,6 +15,17 @@ function resetIdle() {
 }
 
 const say = t => $("status").textContent = t;
+// Built from both devices' encryption keys, so anyone in the middle changes it
+async function safetyNumber(c) {
+  const pc = c.peerConnection;
+  const prints = [pc.localDescription, pc.remoteDescription]
+    .map(d => (d.sdp.match(/a=fingerprint:.*/g) || []).join().trim().toUpperCase());
+  if (!prints[0] || !prints[1]) throw new Error("no fingerprint");
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(prints.sort().join("|")));
+  const n = String(new DataView(hash).getUint32(0) % 100000000).padStart(8, "0");
+  return n.slice(0,4) + " " + n.slice(4);
+}
+
 const randomCode = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ABC[b % 32]).join("");
 
 function validKey(m) {
@@ -50,10 +61,12 @@ function onRequest(c) {
   if (conn || pending) { c.on("open", () => { c.send({t:"busy"}); setTimeout(() => c.close(), 500); }); return; }
   pending = c;
   const timer = setTimeout(() => { if (pending === c) deny(); }, 30000);
-  c.on("data", m => {
+  c.on("data", async m => {
     if (pending === c && m && m.t === "hello") {
       $("reqName").textContent = String(m.name).slice(0,30);
-      $("reqNum").textContent = String(m.num).slice(0,4);
+      const num = await safetyNumber(c);
+      if (pending !== c) return;
+      $("reqNum").textContent = num;
       $("request").hidden = false;
     } else if (conn === c && validKey(m)) {
       resetIdle(); typeKey(m);
@@ -119,16 +132,17 @@ function connect() {
   if (code.length !== 8) return say("The code has 8 characters.");
   endSession();
   if (peer) peer.destroy();
-  const num = String(crypto.getRandomValues(new Uint16Array(1))[0] % 10000).padStart(4,"0");
   say("Connecting...");
   peer = new Peer();
   peer.on("error", e => say(e.type === "peer-unavailable" ? "No PC with that code." : "Error: " + e.type));
   peer.on("open", () => {
     const c = peer.connect(PREFIX + code, {reliable:true, serialization:"json"});
-    c.on("open", () => {
+    c.on("open", async () => {
       const name = /Android|iPhone|iPad/.test(navigator.userAgent) ? "A phone or tablet" : "A computer";
-      c.send({t:"hello", name, num});
-      say("Request sent. On the PC, check the number is " + num + " and press Accept.");
+      $("num").textContent = await safetyNumber(c);
+      $("numBox").hidden = false;
+      c.send({t:"hello", name});
+      say("Request sent. Press Accept on the PC if the numbers match.");
     });
     c.on("data", m => {
       if (m.t === "accepted") {
@@ -143,6 +157,7 @@ function connect() {
 }
 
 function endSession(msg) {
+  held.clear(); paintMods(); $("numBox").hidden = true;
   clearTimeout(idle);
   const c = conn; conn = null;
   if (c) c.close();
@@ -171,12 +186,16 @@ function paintMods() {
   document.querySelectorAll("[data-mod]").forEach(b => b.classList.toggle("on", held.has(b.dataset.mod)));
 }
 
+const WIDTH = {Backspace:1.8,Tab:1.4,Enter:1.8,Shift:2,Delete:1.3,Control:1.4,Meta:1.2,Alt:1.2,Space:4};
+
 LAYOUT.forEach(row => {
   const div = document.createElement("div"); div.className = "row";
+  if (row[0] === "Escape") { div.className = "row fn"; div.hidden = true; }
   row.forEach(k => {
     const b = document.createElement("button");
     b.textContent = LABEL[k] || (k.length === 2 && !/^F\d$/.test(k) ? k[0] : k);
     if (MODS.includes(k)) b.dataset.mod = k;
+    b.style.flexGrow = WIDTH[k] || 1;
     b.onclick = () => {
       if (MODS.includes(k)) {
         // tap Win twice to press it on its own
@@ -212,6 +231,7 @@ document.addEventListener("keydown", e => {
   send(key, mods);
 });
 
+$("fnBtn").onclick = () => { const r = document.querySelector(".row.fn"); r.hidden = !r.hidden; };
 $("beHost").onclick = startHost;
 $("beKb").onclick = startJoin;
 $("newCode").onclick = newPeer;
